@@ -3,6 +3,17 @@
 #include <algorithm>
 #include <cmath>
 
+namespace
+{
+/** Hosts store and automate parameters normalised to 0..1. The round trip through the parameter
+    range is not exact on every platform (0 dB can come back as -0.000001 dB), so values this
+    close to 0 dB count as exactly unity gain: neutral settings stay bit-transparent. */
+float decibelsToGain(float decibels) noexcept
+{
+    return std::abs(decibels) < 1.0e-3f ? 1.0f : juce::Decibels::decibelsToGain(decibels);
+}
+} // namespace
+
 ExampleGainAudioProcessor::ExampleGainAudioProcessor()
     : AudioProcessor(createBusesProperties()),
       // The state type ("ExampleGain") is written into every saved state: never change it.
@@ -78,7 +89,7 @@ void ExampleGainAudioProcessor::prepareToPlay(double sampleRate, int)
     setLatencySamples(activeLatency);
 
     gain.reset(sampleRate, 0.02);
-    gain.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(gainParam.get()));
+    gain.setCurrentAndTargetValue(decibelsToGain(gainParam.get()));
     bypassMix.reset(sampleRate, 0.02);
     bypassMix.setCurrentAndTargetValue(bypassParam.get() ? 1.0f : 0.0f);
 
@@ -127,7 +138,7 @@ void ExampleGainAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool h
         delay.setDelay(activeLatency);
     }
 
-    gain.setTargetValue(juce::Decibels::decibelsToGain(gainParam.get()));
+    gain.setTargetValue(decibelsToGain(gainParam.get()));
     bypassMix.setTargetValue(hostBypass || bypassParam.get() ? 1.0f : 0.0f);
 
     const int numInputs = std::min(getMainBusNumInputChannels(), 2);

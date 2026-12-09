@@ -61,7 +61,7 @@ TEST_CASE("ExampleGain: version 1 state (before lookahead existed) loads", "[sta
                                            </ExampleGain>)"));
 
     auto& apvts = processor.getValueTreeState();
-    CHECK(apvts.getRawParameterValue("gain")->load() == -6.0f);
+    CHECK(apvts.getRawParameterValue("gain")->load() == Catch::Approx(-6.0f).margin(1.0e-4));
     CHECK(apvts.getRawParameterValue("bypass")->load() == 1.0f);
     CHECK(apvts.getRawParameterValue("lookahead")->load() == 0.0f); // migration: v1 had no lookahead
 

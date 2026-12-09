@@ -60,9 +60,10 @@ TEST_CASE("ExampleSynth: unversioned state from before versioning loads", "[stat
                                            </ExampleSynth>)"));
 
     auto& apvts = processor.getValueTreeState();
-    CHECK(apvts.getRawParameterValue("gain")->load() == -3.0f);
-    CHECK(apvts.getRawParameterValue("attack")->load() == 10.0f);
-    CHECK(apvts.getRawParameterValue("release")->load() == 200.0f);
+    // Stored values pass through the normalised range, which is not bit-exact on every platform.
+    CHECK(apvts.getRawParameterValue("gain")->load() == Catch::Approx(-3.0f).margin(1.0e-4));
+    CHECK(apvts.getRawParameterValue("attack")->load() == Catch::Approx(10.0f).margin(1.0e-4));
+    CHECK(apvts.getRawParameterValue("release")->load() == Catch::Approx(200.0f).margin(1.0e-4));
 }
 
 TEST_CASE("ExampleSynth: invalid state data is ignored", "[state]")
