@@ -1,0 +1,141 @@
+# Weekly, on demand and for release tags: Linux (Docker), macOS (universal) and Windows (MSVC).
+# Each platform builds, runs the unit tests and pluginval; macOS also runs auval.
+# Tags v* additionally publish a GitHub release with one zip per platform.
+name: Full build
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image name
+        id: image
+        run: echo "name=$(scripts/docker-build.sh --print-image)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          tags: ${{ steps.image.outputs.name }}
+          load: true
+          cache-from: type=gha,scope=build-image
+          cache-to: type=gha,scope=build-image,mode=max
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-linux-${{ hashFiles('cmake/Versions.cmake') }}
+      - name: Build and test
+        run: scripts/docker-build.sh linux-release
+      - name: Package
+        run: cmake -DBUILD_DIR=build/linux-release -DOUTPUT=dist/plugins-linux-x86_64.zip -P cmake/PackagePlugins.cmake
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-linux-x86_64
+          path: dist/plugins-linux-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-linux
+          path: |
+            build/linux-release/Testing/Temporary/LastTest.log
+            build/linux-release/pluginval-logs/
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS (universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: brew list ninja >/dev/null 2>&1 || brew install ninja
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-macos-${{ hashFiles('cmake/Versions.cmake') }}
+      - name: Build and test (unit tests + pluginval VST3)
+        run: cmake --workflow --preset macos-release
+      - name: Validate Audio Units (auval + pluginval)
+        run: scripts/validate-au-macos.sh build/macos-release
+      - name: Check universal binaries
+        run: |
+          for binary in build/macos-release/plugins/*/*_artefacts/Release/VST3/*.vst3/Contents/MacOS/*; do
+            lipo -info "$binary"
+            lipo "$binary" -verify_arch arm64 x86_64
+          done
+      - name: Package
+        run: cmake -DBUILD_DIR=build/macos-release -DOUTPUT=dist/plugins-macos-universal.zip -P cmake/PackagePlugins.cmake
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-macos-universal
+          path: dist/plugins-macos-universal.zip
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-macos
+          path: |
+            build/macos-release/Testing/Temporary/LastTest.log
+            build/macos-release/pluginval-logs/
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-windows-${{ hashFiles('cmake/Versions.cmake') }}
+      - name: Build and test (unit tests + pluginval VST3)
+        run: cmake --workflow --preset windows-release
+      - name: Package
+        run: cmake -DBUILD_DIR=build/windows-release -DOUTPUT=dist/plugins-windows-x64.zip -P cmake/PackagePlugins.cmake
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-windows-x64
+          path: dist/plugins-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-windows
+          path: |
+            build/windows-release/Testing/Temporary/LastTest.log
+            build/windows-release/pluginval-logs/
+          if-no-files-found: ignore
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: plugins-*
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Unsigned builds (no codesigning/notarization yet). See README.md."

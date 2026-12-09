@@ -1,0 +1,3 @@
+# The image only needs the dependency script; the repository is mounted at run time.
+*
+!scripts/install-deps.sh

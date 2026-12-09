@@ -1,0 +1,34 @@
+# Formatting for C++ in plugins/, shared/ and tests/. Run: clang-format -i <files>
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++20
+ColumnLimit: 110
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+BreakBeforeBraces: Allman
+AccessModifierOffset: -4
+IndentCaseLabels: true
+PointerAlignment: Left
+ReferenceAlignment: Left
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: All
+AlwaysBreakTemplateDeclarations: Yes
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: Never
+NamespaceIndentation: None
+FixNamespaceComments: true
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<(juce_|tmpl|catch2)'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 3
+SpaceBeforeParens: ControlStatements
+Cpp11BracedListStyle: false
+SpaceBeforeCpp11BracedList: true
