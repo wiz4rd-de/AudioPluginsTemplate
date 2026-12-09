@@ -15,7 +15,7 @@ set(TEMPLATE_DEPS_CACHE_DIR "${_template_default_deps_cache}" CACHE PATH
 
 set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Do not re-check pinned tags on every configure")
 
-# template_fetch_git(<name> <git-repository> <tag> [PATCHES <file>...])
+# template_fetch_git(<name> <git-repository> <tag-or-commit> [PATCHES <file>...])
 #
 # Makes a dependency available as SYSTEM, so its headers do not trigger our warnings.
 # PATCHES are applied once after cloning (see cmake/patches/README.md); the cache directory name
@@ -41,7 +41,15 @@ macro(template_fetch_git _tf_name _tf_repo _tf_tag)
                               -P "${PROJECT_SOURCE_DIR}/cmake/ApplyPatches.cmake")
     endif()
 
-    set(_tf_src "${TEMPLATE_DEPS_CACHE_DIR}/${_tf_name}-${_tf_tag}${_tf_suffix}")
+    # A commit hash cannot be cloned shallowly; keep its directory name short.
+    set(_tf_shallow TRUE)
+    set(_tf_label "${_tf_tag}")
+    if("${_tf_tag}" MATCHES "^[0-9a-f]+$")
+        set(_tf_shallow FALSE)
+        string(SUBSTRING "${_tf_tag}" 0 12 _tf_label)
+    endif()
+
+    set(_tf_src "${TEMPLATE_DEPS_CACHE_DIR}/${_tf_name}-${_tf_label}${_tf_suffix}")
 
     if(EXISTS "${_tf_src}/.template-fetch-complete" AND NOT FETCHCONTENT_SOURCE_DIR_${_tf_upper})
         message(STATUS "Using cached ${_tf_name} ${_tf_tag}: ${_tf_src}")
@@ -53,7 +61,7 @@ macro(template_fetch_git _tf_name _tf_repo _tf_tag)
     FetchContent_Declare(${_tf_name}
         GIT_REPOSITORY "${_tf_repo}"
         GIT_TAG        "${_tf_tag}"
-        GIT_SHALLOW    TRUE
+        GIT_SHALLOW    ${_tf_shallow}
         SOURCE_DIR     "${_tf_src}"
         ${_tf_patch_command}
         SYSTEM)

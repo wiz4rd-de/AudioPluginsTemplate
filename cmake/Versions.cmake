@@ -7,9 +7,11 @@ set(TEMPLATE_JUCE_VERSION "8.0.15")
 # Catch2 v3 release tag (https://github.com/catchorg/Catch2/releases)
 set(TEMPLATE_CATCH2_VERSION "v3.16.1")
 
-# clap-juce-extensions tag, only used with -DTEMPLATE_ENABLE_CLAP=ON
-# (https://github.com/free-audio/clap-juce-extensions)
-set(TEMPLATE_CLAP_JUCE_EXTENSIONS_VERSION "0.26.0")
+# clap-juce-extensions, only used with -DTEMPLATE_ENABLE_CLAP=ON
+# (https://github.com/free-audio/clap-juce-extensions). Pinned to a commit on main: the latest tag
+# (0.26.0) does not build against JUCE >= 8.0.13 (juce_audio_processors_headless). Switch back to
+# a tag once one newer than 2026-12-04 exists.
+set(TEMPLATE_CLAP_JUCE_EXTENSIONS_VERSION "1a1f724153f7fe9960804b045d8d708f3eb29ac3")
 
 # pluginval release (https://github.com/Tracktion/pluginval/releases) and the SHA-256 of
 # each prebuilt zip, so a download is verified before it is executed.

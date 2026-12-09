@@ -21,7 +21,7 @@ Alle an einer Stelle: [`cmake/Versions.cmake`](cmake/Versions.cmake).
 | JUCE | **8.0.15** | neuester 8.0.x-Tag, plus ein kleiner Patch (siehe [`cmake/patches/`](cmake/patches/README.md)) |
 | Catch2 | **v3.16.1** | Unit-Tests, über CTest eingebunden |
 | pluginval | **v1.0.4** | vorgebaute Binaries, beim Konfigurieren geladen und per SHA-256 geprüft |
-| clap-juce-extensions | **0.26.0** | nur mit `TEMPLATE_ENABLE_CLAP=ON` |
+| clap-juce-extensions | **main @ `1a1f724`** (2026-12-04) | nur mit `TEMPLATE_ENABLE_CLAP=ON`; der letzte Tag 0.26.0 baut nicht mit JUCE 8.0.15 |
 | CMake | ≥ 3.25 | Ubuntu 24.04 bringt 3.28 mit |
 | Linux-Basis | Ubuntu 24.04 LTS | Docker-Image und CI |
 
@@ -266,6 +266,9 @@ Tests), pluginval (GPLv3, nur Werkzeug, wird nicht ausgeliefert), clap-juce-exte
   schaltet der Audio-Thread die Verzögerung um. Gemeldete und tatsächliche Latenz stimmen so
   immer überein. Ohne Message-Loop (reines Offline-Rendering ohne Host) bleibt die beim
   `prepareToPlay` gültige Einstellung aktiv.
+- **clap-juce-extensions auf einen Commit gepinnt** statt auf einen Tag: 0.26.0 kennt das in
+  JUCE 8.0.13 eingeführte Modul `juce_audio_processors_headless` noch nicht. Gebaut ist CLAP
+  lokal (Linux) verifiziert, aber nicht mit einem CLAP-Validator geprüft und nicht Teil der CI.
 - **pluginval `--rtcheck`** ist nicht aktiv (siehe [docs/REALTIME_RULES.md](docs/REALTIME_RULES.md)).
 - **Windows-Preset nutzt Ninja + MSVC** statt eines Visual-Studio-Generators: unabhängig von der
   installierten VS-Version und mit `compile_commands.json`. Braucht eine Developer-Shell.
