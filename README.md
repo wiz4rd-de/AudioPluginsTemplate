@@ -43,6 +43,15 @@ und läuft **als dein User**, sodass `build/` und `.cache/` dir gehören. Ergebn
 - Testlogs: `build/linux-release/Testing/`, pluginval-Logs: `build/linux-release/pluginval-logs/`
 - Quell-Caches (JUCE, Catch2, pluginval): `.cache/deps/`, wiederverwendet bei jedem Lauf
 
+**Hinter einem Firmen-Proxy:** `HTTP(S)_PROXY`/`NO_PROXY` werden in den Container
+durchgereicht. Bricht ein TLS-Proxy die Zertifikatsprüfung (git/CMake-Downloads), das Firmen-CA-Bundle
+mounten, ggf. mit Host-Netzwerk, falls der Proxy auf `localhost` läuft:
+
+```bash
+DOCKER_RUN_ARGS="--network host -v /pfad/firmen-ca.pem:/etc/ssl/certs/ca-certificates.crt:ro" \
+    scripts/docker-build.sh
+```
+
 **macOS mit Docker** baut arm64-**Linux**-Binaries. Das dient nur zum Kompilieren und Testen
 der Linux-Version, nicht zum Anhören auf dem Mac. pluginval gibt es nur für Linux x86_64 vorgebaut,
 deshalb wird es auf arm64 übersprungen (mit Warnung). Wer es trotzdem will:
