@@ -1,0 +1,70 @@
+# Every push and pull request: Linux only, inside the Docker build image.
+# Release build + unit tests + pluginval, and an ASan/UBSan build of the unit tests.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.preset }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-release, linux-asan]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image name
+        id: image
+        run: echo "name=$(scripts/docker-build.sh --print-image)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          tags: ${{ steps.image.outputs.name }}
+          load: true
+          cache-from: type=gha,scope=build-image
+          cache-to: type=gha,scope=build-image,mode=max
+
+      - name: Dependency cache (JUCE, Catch2, pluginval)
+        uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-linux-${{ hashFiles('cmake/Versions.cmake') }}
+
+      - name: Build and test
+        run: scripts/docker-build.sh ${{ matrix.preset }}
+
+      - name: Package plugins
+        if: matrix.preset == 'linux-release'
+        run: cmake -DBUILD_DIR=build/linux-release -DOUTPUT=dist/plugins-linux-x86_64.zip -P cmake/PackagePlugins.cmake
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.preset == 'linux-release'
+        with:
+          name: plugins-linux-x86_64
+          path: dist/plugins-linux-x86_64.zip
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.preset }}
+          path: |
+            build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
+            build/${{ matrix.preset }}/pluginval-logs/
+          if-no-files-found: ignore
