@@ -1,0 +1,286 @@
+# Audio Plugins Template (JUCE 8)
+
+Wiederverwendbares Template für Audio-Plugins mit JUCE 8, CMake und C++20: virtuelle Instrumente
+(MIDI rein, Audio raus) und Audio-Effekte (Audio rein, Audio raus). Es enthält Build-System,
+Docker-Umgebung, CI, Tests und zwei bewusst minimale Beispiel-Plugins, aber **keine Produktlogik**.
+
+| Plugin | Typ | Zeigt |
+|---|---|---|
+| `ExampleSynth` | Instrument | polyphone Sinus-Stimmen, sample-genaue MIDI-Verarbeitung, Stereo-Main + 2 optionale Stereo-Aux-Ausgänge, Gain/Attack/Release |
+| `ExampleGain` | Effekt | Mono/Stereo/Mono→Stereo, optionaler Sidechain (Ducking), Host-Bypass ohne Klicks und mit Latenzausgleich, Lookahead mit gemeldeter Latenz, geglätteter Gain |
+
+Formate: **VST3** und **Standalone** überall, **AU** auf macOS, **LV2** auf Linux,
+**CLAP** optional (`-DTEMPLATE_ENABLE_CLAP=ON`, über clap-juce-extensions).
+
+## Gepinnte Versionen
+
+Alle an einer Stelle: [`cmake/Versions.cmake`](cmake/Versions.cmake).
+
+| Abhängigkeit | Version | Hinweis |
+|---|---|---|
+| JUCE | **8.0.15** | neuester 8.0.x-Tag, plus ein kleiner Patch (siehe [`cmake/patches/`](cmake/patches/README.md)) |
+| Catch2 | **v3.16.1** | Unit-Tests, über CTest eingebunden |
+| pluginval | **v1.0.4** | vorgebaute Binaries, beim Konfigurieren geladen und per SHA-256 geprüft |
+| clap-juce-extensions | **0.26.0** | nur mit `TEMPLATE_ENABLE_CLAP=ON` |
+| CMake | ≥ 3.25 | Ubuntu 24.04 bringt 3.28 mit |
+| Linux-Basis | Ubuntu 24.04 LTS | Docker-Image und CI |
+
+## Schnellstart
+
+### Linux oder macOS mit Docker
+
+Voraussetzung ist nur Docker.
+
+```bash
+scripts/docker-build.sh                          # Release: bauen, Unit-Tests, pluginval
+scripts/docker-build.sh linux-release linux-asan # zusätzlich Unit-Tests mit ASan + UBSan
+```
+
+Das Skript baut beim ersten Lauf das Image (`docker/Dockerfile`, Ubuntu 24.04), mountet das Repo
+und läuft **als dein User**, sodass `build/` und `.cache/` dir gehören. Ergebnisse:
+
+- Plugins: `build/linux-release/plugins/<Name>/<Name>_artefacts/Release/{VST3,LV2,Standalone}/`
+- Testlogs: `build/linux-release/Testing/`, pluginval-Logs: `build/linux-release/pluginval-logs/`
+- Quell-Caches (JUCE, Catch2, pluginval): `.cache/deps/`, wiederverwendet bei jedem Lauf
+
+**macOS mit Docker** baut arm64-**Linux**-Binaries. Das dient nur zum Kompilieren und Testen
+der Linux-Version, nicht zum Anhören auf dem Mac. pluginval gibt es nur für Linux x86_64 vorgebaut,
+deshalb wird es auf arm64 übersprungen (mit Warnung). Wer es trotzdem will:
+`DOCKER_PLATFORM=linux/amd64 scripts/docker-build.sh` (emuliert, deutlich langsamer).
+
+### Nativ: Ubuntu 24.04
+
+```bash
+scripts/install-deps.sh                  # einzige Liste der Build-Abhängigkeiten (nutzt sudo)
+cmake --workflow --preset linux-release  # configure + build + ctest (inkl. pluginval)
+```
+
+Einzeln: `cmake --preset linux-debug`, `cmake --build --preset linux-debug`,
+`ctest --preset linux-debug`. Nur Unit-Tests: `ctest --preset linux-debug -L unit`.
+
+### Nativ: macOS
+
+Voraussetzungen: Xcode (Command Line Tools), CMake ≥ 3.25, Ninja (`brew install cmake ninja`).
+
+```bash
+cmake --workflow --preset macos-release     # Universal Binary (arm64 + x86_64)
+scripts/validate-au-macos.sh build/macos-release   # AU installieren, auval + pluginval
+```
+
+Xcode-Projekt zum Entwickeln: `cmake --preset macos-xcode`, dann
+`build/macos-xcode/AudioPluginsTemplate.xcodeproj` öffnen.
+
+### Nativ: Windows
+
+Voraussetzungen: Visual Studio 2022 oder neuer mit „Desktop development with C++“
+(bringt CMake und Ninja mit). In einer **Developer PowerShell / x64 Native Tools Prompt**:
+
+```bat
+cmake --workflow --preset windows-release
+```
+
+Visual Studio und VS Code (CMake Tools) können `CMakePresets.json` auch direkt öffnen.
+
+### Presets
+
+| Preset | Zweck |
+|---|---|
+| `linux-debug`, `linux-release` | Ninja, GCC |
+| `linux-asan` | Debug mit AddressSanitizer + UBSan, baut und testet nur die Unit-Tests |
+| `macos-debug`, `macos-release` | Ninja, Universal Binary, Deployment Target 11.0 |
+| `macos-xcode` | Xcode-Projekt |
+| `windows-debug`, `windows-release` | Ninja + MSVC, statische Runtime |
+
+Alle Presets schreiben nach `build/<preset>/` und erzeugen `compile_commands.json` (Ninja).
+Den Quell-Cache verlegt man mit `-DTEMPLATE_DEPS_CACHE_DIR=<pfad>` oder der gleichnamigen
+Umgebungsvariable (Standard: `.cache/deps/` im Repo).
+
+### CMake-Optionen
+
+| Option | Standard | |
+|---|---|---|
+| `TEMPLATE_BUILD_TESTS` | `ON` (Top-Level) | Unit-Tests + CTest |
+| `TEMPLATE_ENABLE_PLUGINVAL` | `ON` | pluginval laden und als CTest-Tests registrieren |
+| `TEMPLATE_PLUGINVAL_EXECUTABLE` | leer | eigenes pluginval statt Download |
+| `TEMPLATE_PLUGINVAL_STRICTNESS` | `10` | |
+| `TEMPLATE_ENABLE_CLAP` | `OFF` | zusätzlich CLAP bauen |
+| `TEMPLATE_ENABLE_SANITIZERS` | `OFF` | ASan + UBSan für alles (GCC/Clang) |
+| `TEMPLATE_COPY_PLUGIN_AFTER_BUILD` | `OFF` | nach dem Build in die Plugin-Ordner des Users kopieren |
+
+## Neues Plugin anlegen
+
+```bash
+scripts/new-plugin.sh MyFx Mfx1 effect          # Effekt aus ExampleGain
+scripts/new-plugin.sh MySynth Mys1 instrument   # Instrument aus ExampleSynth
+```
+
+Danach baut und testet das Plugin ohne Handarbeit. Details, Instrument vs. Effekt und was man
+danach anpasst: [docs/ADDING_A_PLUGIN.md](docs/ADDING_A_PLUGIN.md).
+
+**Vor dem ersten Release:** Hersteller-Daten in der Top-Level-`CMakeLists.txt` setzen
+(`TEMPLATE_MANUFACTURER_CODE`, Firmenname, Bundle-ID-Präfix, LV2-URI-Präfix). Solange der
+Platzhalter `Xmpl` gesetzt ist, warnt CMake deutlich. Was danach nicht mehr geändert werden darf:
+[docs/FIXED_DECISIONS.md](docs/FIXED_DECISIONS.md).
+
+## Aufbau
+
+```
+CMakeLists.txt            Hersteller-Daten (eine Stelle), Optionen, JUCE holen
+CMakePresets.json         Presets für Linux, macOS, Windows (configure/build/test/workflow)
+cmake/
+  Versions.cmake          alle gepinnten Versionen
+  Dependencies.cmake      FetchContent mit Quell-Cache außerhalb von build/
+  AddTemplatePlugin.cmake add_template_plugin(), template_add_plugin_tests()
+  CompilerWarnings.cmake  Warnungen als Fehler, nur für eigenen Code
+  Testing.cmake           Catch2, CTest, pluginval
+  PackagePlugins.cmake    Zips für CI/Releases
+  patches/                Patches für Abhängigkeiten (mit Begründung)
+shared/include/tmpl/      kleine Header-Bibliothek: State-Versionierung, Echtzeit-Helfer
+plugins/<Name>/           ein Verzeichnis pro Plugin: CMakeLists.txt, source/, tests/
+tests/                    Offline-Render-Harness + Tests für shared/
+docker/Dockerfile         Ubuntu 24.04, ruft scripts/install-deps.sh auf
+scripts/                  install-deps.sh, docker-build.sh, new-plugin.sh, validate-au-macos.sh
+.github/workflows/        ci.yml (jeder Push/PR), full.yml (wöchentlich/manuell/Tags)
+docs/                     Anleitungen und Regeln
+```
+
+Jedes Plugin wird mit **einem** Aufruf konfiguriert:
+
+```cmake
+add_template_plugin(ExampleGain
+    PRODUCT_NAME "Example Gain"   # Name im Host
+    VERSION      0.1.0
+    PLUGIN_CODE  Exgn             # 4 Zeichen, genau ein Großbuchstabe, eindeutig
+    TYPE         effect           # instrument | effect | midi_effect
+    SOURCES      source/PluginProcessor.cpp source/PluginProcessor.h source/DelayLine.h)
+```
+
+Aus `TYPE` leitet die Funktion `IS_SYNTH`, `NEEDS_MIDI_INPUT`, `NEEDS_MIDI_OUTPUT`,
+`IS_MIDI_EFFECT`, den AU-Typ (`aumu`/`aufx`/`aumi`), die VST3-Kategorien
+(`Instrument|Synth` / `Fx` / `Fx|Tools`) und die CLAP-Features ab. LV2-URI, Bundle-ID und CLAP-ID
+entstehen aus den Hersteller-Daten und dem Namen. Das Bus-Layout steht im Processor
+(`createBusesProperties()`, `isBusesLayoutSupported()`).
+
+## Tests
+
+- **Unit-Tests** (Catch2 v3, CTest-Label `unit`): pro Plugin ein Executable `<Name>Tests`, das den
+  kompilierten Plugin-Code direkt nutzt, plus `TemplateSharedTests` für `shared/`.
+- **Offline-Render-Harness** (`tests/harness/include/tmpl_test/OfflineRenderer.h`): setzt
+  Bus-Layout, Samplerate und Blockgrößen, schickt Audio und MIDI durch, gibt alle Ausgänge zurück.
+  Getestet wird bei 44,1/48/96 kHz mit ungeraden, wechselnden Blockgrößen. Ausgangskanäle
+  werden vorher mit Müll gefüllt, wie es echte Hosts tun.
+- **pluginval** (CTest-Label `pluginval`), Strictness 10, gegen VST3 und LV2 (Linux), unter Linux
+  in `xvfb-run`. AU prüft `scripts/validate-au-macos.sh` mit `auval` und pluginval.
+- **ASan + UBSan**: Preset `linux-asan` (in CI bei jedem Push).
+
+Abgedeckt: State speichern/laden identisch, alte State-Versionen, unterstützte und abgelehnte
+Bus-Layouts, Synth (Stille ohne Noten, Note erzeugt Signal und klingt aus, Notenstart sample-genau,
+Aux-Ausgänge, Fallback auf Main, MIDI aus dem Message-Thread), Gain (0 dB bit-identisch,
+Mono→Stereo, Gain, Bypass = Eingang verzögert um die gemeldete Latenz für Parameter- und
+Host-Bypass, klickfreies Umschalten, gemeldete Latenz = gemessene Verzögerung auch beim
+Umschalten zur Laufzeit, Sidechain-Ducking).
+
+## Manuell prüfen: Standalone und Host
+
+Das ist Handarbeit, CI kann es nicht. Nach `scripts/docker-build.sh` oder einem nativen Build:
+
+**Standalone (Linux, nativ gebaut oder Docker-Build auf x86_64-Linux):**
+
+```bash
+build/linux-release/plugins/ExampleSynth/ExampleSynth_artefacts/Release/Standalone/ExampleSynth
+build/linux-release/plugins/ExampleGain/ExampleGain_artefacts/Release/Standalone/ExampleGain
+```
+
+1. Unter „Options“ das Audio-Gerät (ALSA/JACK) und beim Synth ein MIDI-Eingabegerät wählen.
+2. Synth: Noten spielen, Gain/Attack/Release ändern. Gain: Eingang wählen (Achtung,
+   Rückkopplung mit Mikrofon und Lautsprechern), Gain und Bypass bedienen.
+3. Auf macOS liegen die Standalone-Apps unter `.../Release/Standalone/<Name>.app`, auf Windows
+   unter `...\Release\Standalone\<Name>.exe` (bei Ninja ohne `Release`-Unterordner).
+
+**Reaper (Linux):**
+
+1. Plugins in die Standardpfade kopieren:
+   `cp -r build/linux-release/plugins/*/*_artefacts/Release/VST3/*.vst3 ~/.vst3/` und
+   `cp -r build/linux-release/plugins/*/*_artefacts/Release/LV2/*.lv2 ~/.lv2/`.
+   (Alternativ einmalig mit `-DTEMPLATE_COPY_PLUGIN_AFTER_BUILD=ON` konfigurieren.)
+2. Reaper: *Options → Preferences → Plug-ins → VST → Re-scan* (LV2: *Plug-ins → LV2*).
+3. Track anlegen, „Example Synth“ als Instrument einfügen, MIDI-Item zeichnen, abspielen.
+   Aux-Ausgänge: im Routing-Fenster des Tracks weitere Ausgangspaare aktivieren, Noten auf MIDI-Kanal
+   2/3 landen dort.
+4. „Example Gain“ auf einen Audio-Track. Sidechain: Kanäle 3/4 des Tracks von einem anderen Track
+   speisen (Send auf 3/4). Lookahead einschalten und im Plugin-Fenster die PDC-Anzeige
+   (Latenz in Samples) beobachten. Bypass über den Host-Button: darf nicht knacken.
+5. Projekt speichern, Reaper neu starten, Projekt laden: Parameter müssen erhalten bleiben.
+
+**Carla (Linux):** *Add Plugin → Refresh* (VST3/LV2-Pfade wie oben), Plugin hinzufügen,
+im Patchbay-Modus MIDI- bzw. Audio-Ein- und Ausgänge verbinden, Parameter im Plugin-Editor ändern.
+
+## CI (GitHub Actions)
+
+| Workflow | Wann | Linux (Docker-Image) | macOS + Windows (nativ) |
+|---|---|---|---|
+| `ci.yml` | jeder Push / PR | Build, Unit-Tests, pluginval; ASan/UBSan-Tests | — |
+| `full.yml` | wöchentlich, `workflow_dispatch`, Tags `v*` | Build, Tests, pluginval | Build, Tests, pluginval; macOS zusätzlich `auval` und Universal-Binary-Prüfung |
+
+Das Docker-Image wird über den GitHub-Actions-Cache (buildx) gecacht, die Quellen der
+Abhängigkeiten über `actions/cache`. Plugin-Binaries werden als Artefakt (Zip pro Plattform)
+hochgeladen. Bei Tags `v*` legt `full.yml` ein GitHub-Release mit den drei Zips an.
+
+## Lizenz: offene Frage
+
+> **Entscheidung offen, bitte festlegen.** Die Datei `LICENSE` im Repo (MIT, aus der
+> Repo-Erstellung) ist **nicht** als Entscheidung zu verstehen und wurde bewusst nicht geändert.
+
+JUCE 8 ist doppelt lizenziert. Daraus folgen die Optionen für Plugins aus diesem Template:
+
+1. **AGPLv3:** kostenlos. Jedes verteilte Plugin muss dann unter AGPLv3 (oder kompatibel) stehen,
+   inklusive Quellcode für alle Nutzer. Eigener Code kann zusätzlich unter einer kompatiblen
+   Lizenz (z. B. MIT) stehen, das gebaute Plugin unterliegt aber der AGPLv3.
+2. **JUCE-Lizenz (kommerziell):** Closed-Source-Vertrieb erlaubt. Je nach Umsatz gibt es die
+   kostenlose „Starter“-Stufe oder kostenpflichtige Stufen (Indie, Pro); die aktuellen Grenzen
+   stehen unter <https://juce.com/get-juce/>.
+3. **Getrennt:** das Template selbst (CMake, Skripte, Doku) z. B. unter MIT und die daraus
+   entstehenden Produkte je nach Produkt unter 1. oder 2.
+
+Weitere Lizenzen im Build: VST3 SDK (über JUCE, MIT seit 3.8), LV2 (ISC), Catch2 (BSL-1.0, nur
+Tests), pluginval (GPLv3, nur Werkzeug, wird nicht ausgeliefert), clap-juce-extensions (MIT).
+
+## Abweichungen von der Vorgabe und Entscheidungen
+
+- **JUCE 8.0.15 statt JUCE 9:** Es gibt inzwischen JUCE 9.0.x. Die Vorgabe verlangt JUCE 8,
+  daher ist der neueste 8.0.x-Tag gepinnt. Ein Wechsel auf 9 ist ein eigener Schritt.
+- **JUCE wird gepatcht:** ein 9-Zeilen-Fix im LV2-Wrapper (unverbundene optionale Sidechain-Ports
+  führten in pluginval zum Absturz). Begründung und Ablauf: [`cmake/patches/README.md`](cmake/patches/README.md).
+- **FetchContent per Git statt Tarball:** funktioniert auch hinter Proxys, die Archiv-Downloads
+  blocken. Die Quellen landen versionsgenau in `.cache/deps/` und werden nicht erneut geladen.
+- **Plugin-Tests liegen bei den Plugins** (`plugins/<Name>/tests/`) statt in `tests/`. So kopiert
+  `new-plugin.sh` sie mit. `tests/` enthält Harness und die Tests für `shared/`.
+- **`shared/` ist header-only:** JUCE wird pro Plugin mit plugin-spezifischen Defines kompiliert.
+  Eine separat kompilierte Bibliothek bräuchte einen zweiten, passenden JUCE-Build.
+- **Warnungen als Fehler pro Quelldatei:** JUCE kompiliert seine Modul-`.cpp`-Dateien im
+  Plugin-Target mit. Deshalb hängen die `-Werror`-Flags nur an den eigenen Quelldateien,
+  JUCE-Header kommen als SYSTEM-Includes.
+- **Ducking-Tiefe ist fest** (bis ca. −12 dB), damit `ExampleGain` bei der vorgegebenen
+  Parameterliste (Gain, Bypass, Lookahead) bleibt.
+- **Lookahead zur Laufzeit:** die Latenz meldet ein Timer auf dem Message-Thread, erst danach
+  schaltet der Audio-Thread die Verzögerung um. Gemeldete und tatsächliche Latenz stimmen so
+  immer überein. Ohne Message-Loop (reines Offline-Rendering ohne Host) bleibt die beim
+  `prepareToPlay` gültige Einstellung aktiv.
+- **pluginval `--rtcheck`** ist nicht aktiv (siehe [docs/REALTIME_RULES.md](docs/REALTIME_RULES.md)).
+- **Windows-Preset nutzt Ninja + MSVC** statt eines Visual-Studio-Generators: unabhängig von der
+  installierten VS-Version und mit `compile_commands.json`. Braucht eine Developer-Shell.
+
+## Später (offen, nicht Teil dieses Templates)
+
+- **Codesigning und Notarisierung auf macOS** (Developer-ID-Zertifikat, `codesign`, `notarytool`,
+  `stapler`). Die CI-Builds sind nur ad-hoc signiert. Gatekeeper blockiert sie auf fremden Macs.
+- Codesigning unter Windows.
+- Installer (pkg/dmg, Inno Setup/MSI), AAX (braucht PACE/iLok-Signierung).
+- Eigenes UI statt `GenericAudioProcessorEditor`.
+- Registrierung des Hersteller-Codes bei Apple.
+
+## Weiterführend
+
+- [docs/ADDING_A_PLUGIN.md](docs/ADDING_A_PLUGIN.md): neues Plugin, Schritt für Schritt
+- [docs/FIXED_DECISIONS.md](docs/FIXED_DECISIONS.md): was nach dem ersten Release fest ist
+- [docs/REALTIME_RULES.md](docs/REALTIME_RULES.md): Regeln für den Audio-Thread
