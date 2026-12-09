@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+    branches: [ccr-6e7cd5ed-uc1nlh] # TEMPORARY: verify macOS/Windows before full.yml is on main
 
 permissions:
   contents: read
