@@ -161,7 +161,7 @@ void ExampleSynthAudioProcessor::startVoice(int note, int channel, float velocit
         bus = 0;
 
     // A free voice, or else the one that started first (voice stealing).
-    auto* voice = std::find_if(voices.begin(), voices.end(), [](const auto& v) { return !v.isActive(); });
+    auto voice = std::find_if(voices.begin(), voices.end(), [](const auto& v) { return !v.isActive(); });
     if (voice == voices.end())
         voice = std::min_element(voices.begin(), voices.end(), [](const auto& a, const auto& b)
                                  { return a.getStartOrder() < b.getStartOrder(); });
