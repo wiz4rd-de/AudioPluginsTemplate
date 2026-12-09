@@ -1,0 +1,30 @@
+diff --git a/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp b/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
+index 7ab90b41c..cbedceaa3 100644
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
+@@ -637,7 +637,13 @@ public:
+         processor->setNonRealtime (ports.isFreeWheeling());
+ 
+         for (auto i = 0, end = processor->getTotalNumInputChannels(); i < end; ++i)
+-            audio.copyFrom (i, 0, ports.getBufferForAudioInput (i), audio.getNumSamples());
++        {
++            // Ports of non-main buses are lv2:connectionOptional, so the host may leave them unconnected.
++            if (const auto* src = ports.getBufferForAudioInput (i))
++                audio.copyFrom (i, 0, src, audio.getNumSamples());
++            else
++                audio.clear (i, 0, audio.getNumSamples());
++        }
+ 
+         jassert (countNaNs (audio) == 0);
+ 
+@@ -648,8 +654,8 @@ public:
+             {
+                 for (auto i = 0, end = processor->getTotalNumOutputChannels(); i < end; ++i)
+                 {
+-                    const auto ptr = ports.getBufferForAudioOutput (i);
+-                    std::fill (ptr, ptr + numSteps, 0.0f);
++                    if (const auto ptr = ports.getBufferForAudioOutput (i))
++                        std::fill (ptr, ptr + numSteps, 0.0f);
+                 }
+             }
+             else

@@ -1,0 +1,17 @@
+# Applies patch files to a dependency checkout, idempotently (used as FetchContent PATCH_COMMAND).
+#   cmake -DPATCHES=<file;file> -P ApplyPatches.cmake      (working directory: the source tree)
+find_package(Git REQUIRED)
+string(REPLACE "|" ";" PATCHES "${PATCHES}")
+foreach(patch IN LISTS PATCHES)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${patch}"
+                    RESULT_VARIABLE already_applied OUTPUT_QUIET ERROR_QUIET)
+    if(already_applied EQUAL 0)
+        message(STATUS "Patch already applied: ${patch}")
+        continue()
+    endif()
+    execute_process(COMMAND "${GIT_EXECUTABLE}" apply "${patch}" RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "Could not apply ${patch}")
+    endif()
+    message(STATUS "Applied patch: ${patch}")
+endforeach()
