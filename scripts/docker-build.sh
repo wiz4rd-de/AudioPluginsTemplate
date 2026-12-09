@@ -15,6 +15,9 @@
 # Environment:
 #   DOCKER_PLATFORM   e.g. linux/amd64 to emulate x86_64 on an arm64 Mac (slow, but runs pluginval)
 #   TEMPLATE_IMAGE    use this image instead of the computed name
+#   DOCKER_RUN_ARGS   extra `docker run` arguments, e.g. behind a TLS-intercepting proxy:
+#                     DOCKER_RUN_ARGS="-v /path/corp-ca.pem:/etc/ssl/certs/ca-certificates.crt:ro"
+#   HTTP(S)_PROXY / NO_PROXY are passed into the container when set.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -51,7 +54,7 @@ fi
 
 if ! docker image inspect "$image" >/dev/null 2>&1; then
     echo "==> Building image $image"
-    docker build "${platform_args[@]}" -t "$image" -f "$repo/docker/Dockerfile" "$repo"
+    docker build ${platform_args[@]+"${platform_args[@]}"} -t "$image" -f "$repo/docker/Dockerfile" "$repo"
 fi
 
 presets=("$@")
@@ -66,14 +69,27 @@ fi
 
 mkdir -p "$repo/build" "$repo/.cache"
 
+env_args=()
+for var in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy \
+           CMAKE_BUILD_PARALLEL_LEVEL CTEST_PARALLEL_LEVEL; do
+    if [[ -n "${!var:-}" ]]; then
+        env_args+=(--env "$var")
+    fi
+done
+
+extra_args=()
+if [[ -n "${DOCKER_RUN_ARGS:-}" ]]; then
+    read -r -a extra_args <<< "$DOCKER_RUN_ARGS"
+fi
+
 echo "==> Running ${presets[*]} in $image"
-docker run --rm "${tty_args[@]}" "${platform_args[@]}" \
+docker run --rm ${tty_args[@]+"${tty_args[@]}"} ${platform_args[@]+"${platform_args[@]}"} \
     --user "$(id -u):$(id -g)" \
     --volume "$repo:$repo" \
     --workdir "$repo" \
     --env HOME=/tmp \
-    --env CMAKE_BUILD_PARALLEL_LEVEL \
-    --env CTEST_PARALLEL_LEVEL \
+    ${env_args[@]+"${env_args[@]}"} \
+    ${extra_args[@]+"${extra_args[@]}"} \
     "$image" \
     bash -c 'set -e; for preset in "$@"; do echo "==> cmake --workflow --preset $preset"; cmake --workflow --preset "$preset"; done' \
     bash "${presets[@]}"
