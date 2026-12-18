@@ -149,7 +149,7 @@ plugins/<Name>/           ein Verzeichnis pro Plugin: CMakeLists.txt, source/, t
 tests/                    Offline-Render-Harness + Tests für shared/
 docker/Dockerfile         Ubuntu 24.04, ruft scripts/install-deps.sh auf
 scripts/                  install-deps.sh, docker-build.sh, new-plugin.sh, validate-au-macos.sh
-.github/workflows/        ci.yml (jeder Push/PR), full.yml (wöchentlich/manuell/Tags)
+.github/workflows/        ci.yml (jeder Push/PR), full.yml (PRs auf main, wöchentlich, manuell, Tags)
 docs/                     Anleitungen und Regeln
 ```
 
@@ -229,7 +229,8 @@ im Patchbay-Modus MIDI- bzw. Audio-Ein- und Ausgänge verbinden, Parameter im Pl
 | Workflow | Wann | Linux (Docker-Image) | macOS + Windows (nativ) |
 |---|---|---|---|
 | `ci.yml` | jeder Push / PR | Build, Unit-Tests, pluginval; ASan/UBSan-Tests | — |
-| `full.yml` | wöchentlich, `workflow_dispatch`, Tags `v*` | Build, Tests, pluginval | Build, Tests, pluginval; macOS zusätzlich `auval` und Universal-Binary-Prüfung |
+| `full.yml` | PRs auf `main` | — (deckt `ci.yml` ab) | Build, Tests, pluginval; macOS zusätzlich `auval` und Universal-Binary-Prüfung |
+| `full.yml` | wöchentlich, `workflow_dispatch`, Tags `v*` | Build, Tests, pluginval | wie oben |
 
 Das Docker-Image wird über den GitHub-Actions-Cache (buildx) gecacht, die Quellen der
 Abhängigkeiten über `actions/cache`. Plugin-Binaries werden als Artefakt (Zip pro Plattform)
