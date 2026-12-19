@@ -44,6 +44,8 @@ option(TEMPLATE_BUILD_TESTS "Build unit tests and register them with CTest" ${PR
 option(TEMPLATE_ENABLE_PLUGINVAL "Download pluginval and run it as CTest tests" ON)
 option(TEMPLATE_ENABLE_CLAP "Also build CLAP plugins (clap-juce-extensions)" OFF)
 option(TEMPLATE_ENABLE_SANITIZERS "Build everything with AddressSanitizer + UBSan (GCC/Clang)" OFF)
+set(TEMPLATE_ALIASING_THRESHOLD_DB "-90" CACHE STRING
+    "Aliasing tests fail above this level (non-harmonic energy in dB relative to the fundamental)")
 option(TEMPLATE_COPY_PLUGIN_AFTER_BUILD "Install plugins into the user plugin folders after building" OFF)
 
 # =================================================================================================

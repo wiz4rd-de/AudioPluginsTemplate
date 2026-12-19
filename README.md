@@ -115,6 +115,7 @@ Umgebungsvariable (Standard: `.cache/deps/` im Repo).
 | `TEMPLATE_ENABLE_CLAP` | `OFF` | zusätzlich CLAP bauen |
 | `TEMPLATE_ENABLE_SANITIZERS` | `OFF` | ASan + UBSan für alles (GCC/Clang) |
 | `TEMPLATE_COPY_PLUGIN_AFTER_BUILD` | `OFF` | nach dem Build in die Plugin-Ordner des Users kopieren |
+| `TEMPLATE_ALIASING_THRESHOLD_DB` | `-90` | Aliasing-Tests schlagen oberhalb dieses Pegels fehl (dB relativ zum Grundton) |
 
 ## Neues Plugin anlegen
 
@@ -178,6 +179,17 @@ entstehen aus den Hersteller-Daten und dem Namen. Das Bus-Layout steht im Proces
   Bus-Layout, Samplerate und Blockgrößen, schickt Audio und MIDI durch, gibt alle Ausgänge zurück.
   Getestet wird bei 44,1/48/96 kHz mit ungeraden, wechselnden Blockgrößen. Ausgangskanäle
   werden vorher mit Müll gefüllt, wie es echte Hosts tun.
+- **Aliasing-Tests** (`tests/harness/include/tmpl_test/Aliasing.h`, Catch2-Tag `[aliasing]`):
+  rendern einen reinen Ton bei 44,1 und 48 kHz offline durch das Plugin (Effekt: Sinus bei
+  5/10/15 kHz mit voller Aussteuerung, Instrument: hohe Noten bis C9), machen eine FFT
+  (7-Term-Blackman-Harris, 16384 Punkte) und summieren alle Energie, die weder Grundton noch
+  Oberton unterhalb von Nyquist noch DC ist. Das Ergebnis in dB relativ zum Grundton muss unter
+  `TEMPLATE_ALIASING_THRESHOLD_DB` liegen (Standard −90 dB), ein Test kann auch eine eigene Grenze
+  nutzen. Die Fehlermeldung nennt den stärksten Störton mit Frequenz. Weil es normale Unit-Tests
+  sind, laufen sie in `ci.yml` bei **jedem Push auf jeden Branch**, also schon auf `develop`.
+  Ein naiver Sägezahn-Oszillator oder ein harter Clipper ohne Oversampling liegt bei etwa −5 bis
+  −15 dB und fällt sofort durch. Einzeln ausführen: `ctest --preset linux-release -R "[Aa]liasing"`
+  oder `<Name>Tests "[aliasing]" -s`.
 - **pluginval** (CTest-Label `pluginval`), Strictness 10, gegen VST3 und LV2 (Linux), unter Linux
   in `xvfb-run`. AU prüft `scripts/validate-au-macos.sh` mit `auval` und pluginval.
 - **ASan + UBSan**: Preset `linux-asan` (in CI bei jedem Push).
@@ -187,7 +199,7 @@ Bus-Layouts, Synth (Stille ohne Noten, Note erzeugt Signal und klingt aus, Noten
 Aux-Ausgänge, Fallback auf Main, MIDI aus dem Message-Thread), Gain (0 dB bit-identisch,
 Mono→Stereo, Gain, Bypass = Eingang verzögert um die gemeldete Latenz für Parameter- und
 Host-Bypass, klickfreies Umschalten, gemeldete Latenz = gemessene Verzögerung auch beim
-Umschalten zur Laufzeit, Sidechain-Ducking).
+Umschalten zur Laufzeit, Sidechain-Ducking), Aliasing für beide Plugins und für den Messcode selbst.
 
 ## Manuell prüfen: Standalone und Host
 
