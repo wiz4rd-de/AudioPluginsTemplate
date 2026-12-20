@@ -22,3 +22,6 @@ cmake-build-*/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local AudioPluginsCore checkout (TEMPLATE_CORE_SOURCE_DIR)
+/.core/

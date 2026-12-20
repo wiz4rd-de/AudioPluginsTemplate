@@ -1,0 +1,18 @@
+# Paths the template sync (.github/workflows/template-sync.yml) never touches in this repository.
+# Same glob syntax as .gitignore. This file itself is never synced: edit it per repository.
+
+# Product code and product documents
+plugins/**
+README.md
+LICENSE
+KICKOFF.md
+SPEC.md
+DECISIONS.md
+PLAN.md
+REPORT.md
+CHANGELOG.md
+docs/reference/**
+
+# Vendor settings and the plugin list live here; template changes to it arrive as a normal diff
+# only if you remove this line.
+CMakeLists.txt

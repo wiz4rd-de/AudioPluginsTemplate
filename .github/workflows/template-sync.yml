@@ -1,0 +1,42 @@
+# Brings changes from the template (wiz4rd-de/AudioPluginsTemplate) into a repository made from it:
+# once a week and on demand, it opens a pull request with whatever changed in the template since the
+# last sync. Files listed in .templatesyncignore are left alone (plugin code, product docs, ...).
+#
+# Shared build logic, the test harness and the pinned JUCE/Catch2/pluginval versions come from
+# AudioPluginsCore instead; a sync PR usually just moves cmake/Versions.cmake to a newer core tag.
+#
+# Setup, once per repository (see README.md, "Updates from the template"):
+#   - Settings > Actions > General: "Allow GitHub Actions to create and approve pull requests".
+#   - Secret TEMPLATE_SYNC_TOKEN: a fine-grained token for this repository with Contents,
+#     Pull requests and Workflows read/write. Without it the built-in token is used, which works
+#     until a template change touches .github/workflows/ (GitHub refuses those pushes).
+name: Template sync
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    # Never runs in the template itself.
+    if: github.repository != 'wiz4rd-de/AudioPluginsTemplate'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.TEMPLATE_SYNC_TOKEN || github.token }}
+
+      - uses: AndreasAugustin/actions-template-sync@v2
+        with:
+          source_repo_path: wiz4rd-de/AudioPluginsTemplate
+          upstream_branch: main
+          target_gh_token: ${{ secrets.TEMPLATE_SYNC_TOKEN || github.token }}
+          pr_title: "Template updates from AudioPluginsTemplate"
+          pr_labels: template_sync
+          pr_assignees: ${{ github.repository_owner }}
+          is_pr_cleanup: true
