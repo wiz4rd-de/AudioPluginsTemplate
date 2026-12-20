@@ -104,8 +104,10 @@ und spricht nur über Parameter (Attachments) oder lock-freie Queues mit dem Aud
   bewusst eine andere Grenze als `tmpl_test::aliasingThresholdDb`, im Test einen eigenen Wert
   vergleichen und den Grund dazuschreiben.
 
-Der Harness liegt in `tests/harness/include/tmpl_test/OfflineRenderer.h`, die Aliasing-Messung in
-`tests/harness/include/tmpl_test/Aliasing.h`.
+Der Harness liegt in AudioPluginsCore unter `harness/include/tmpl_test/OfflineRenderer.h`, die
+Aliasing-Messung unter `harness/include/tmpl_test/Aliasing.h` ([Core](https://github.com/wiz4rd-de/AudioPluginsCore)). Eingebunden wird er mit
+`#include <tmpl_test/OfflineRenderer.h>`; nach dem ersten Konfigurieren liegt der Core in
+`.cache/deps/AudioPluginsCore-<tag>/`.
 
 ## Plugin entfernen
 

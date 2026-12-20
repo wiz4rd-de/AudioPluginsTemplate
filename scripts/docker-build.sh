@@ -18,6 +18,8 @@
 #   DOCKER_RUN_ARGS   extra `docker run` arguments, e.g. behind a TLS-intercepting proxy:
 #                     DOCKER_RUN_ARGS="-v /path/corp-ca.pem:/etc/ssl/certs/ca-certificates.crt:ro"
 #   HTTP(S)_PROXY / NO_PROXY are passed into the container when set.
+#   TEMPLATE_CORE_SOURCE_DIR  local AudioPluginsCore checkout instead of the pinned tag; must lie
+#                     inside this repository (e.g. .core/), the only directory mounted.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -71,7 +73,7 @@ mkdir -p "$repo/build" "$repo/.cache"
 
 env_args=()
 for var in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy \
-           CMAKE_BUILD_PARALLEL_LEVEL CTEST_PARALLEL_LEVEL; do
+           CMAKE_BUILD_PARALLEL_LEVEL CTEST_PARALLEL_LEVEL TEMPLATE_CORE_SOURCE_DIR; do
     if [[ -n "${!var:-}" ]]; then
         env_args+=(--env "$var")
     fi

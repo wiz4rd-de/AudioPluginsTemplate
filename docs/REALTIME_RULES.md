@@ -48,7 +48,7 @@ if (wanted == reportedLatency.load())
 
 ## Daten zwischen Threads: `tmpl::SpscQueue`
 
-Für Ereignisse oder Datenpakete gibt es `tmpl::SpscQueue<T, Capacity>` (`shared/include/tmpl/Realtime.h`),
+Für Ereignisse oder Datenpakete gibt es `tmpl::SpscQueue<T, Capacity>` (`tmpl/Realtime.h` in AudioPluginsCore),
 eine lock-freie Queue auf Basis von `juce::AbstractFifo`. Genau **ein** Thread schreibt, genau
 **ein** anderer liest. `T` muss trivial kopierbar sein, damit das Kopieren nicht alloziert.
 
