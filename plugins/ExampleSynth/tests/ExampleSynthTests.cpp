@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
+#include <tmpl_test/Aliasing.h>
 #include <tmpl_test/OfflineRenderer.h>
 
 using Processor = ExampleSynthAudioProcessor;
@@ -217,4 +218,21 @@ TEST_CASE("ExampleSynth: MIDI from the message thread reaches the audio thread",
 
     const auto output = renderer.render({}, {}, 2048);
     CHECK(firstSampleAbove(output, 0) == 0);
+}
+
+// ---- Aliasing ------------------------------------------------------------------------------------
+// High notes at the lowest common sample rate are the worst case for aliasing. Keep this test when
+// you replace the sine with saw/square oscillators, wavetables or FM: naive oscillators fail it.
+
+TEST_CASE("ExampleSynth: high notes do not alias", "[render][aliasing]")
+{
+    const auto sampleRate = GENERATE(44100.0, 48000.0);
+    const int note = GENERATE(96, 108, 120); // C7 (2.1 kHz), C8 (4.2 kHz), C9 (8.4 kHz)
+
+    Processor processor;
+    setParameter(processor, "gain", 6.0f);
+    const auto result = measureInstrumentAliasing(processor, mainOnly, sampleRate, note, 1.0f);
+
+    CAPTURE(sampleRate, note, result.describe());
+    CHECK(result.aliasingDb < aliasingThresholdDb);
 }

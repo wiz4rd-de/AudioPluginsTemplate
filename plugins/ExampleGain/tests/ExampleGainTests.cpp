@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
+#include <tmpl_test/Aliasing.h>
 #include <tmpl_test/OfflineRenderer.h>
 
 using Processor = ExampleGainAudioProcessor;
@@ -277,4 +278,27 @@ TEST_CASE("ExampleGain: sidechain signal ducks the output", "[render][buses]")
     CHECK(isIdentical(output, 0, 0, input, 0, 0, 4800));
     const float reduction = output.getRMSLevel(0, 6000, 3000) / input.getRMSLevel(0, 6000, 3000);
     CHECK(reduction == Catch::Approx(1.0f - Processor::maxDuckingAmount).margin(0.01));
+}
+
+// ---- Aliasing ------------------------------------------------------------------------------------
+// A full-scale high sine at the lowest common sample rate is the worst case for aliasing. Keep this
+// test when you turn the gain into a saturator, clipper or compressor: it fails as soon as the
+// nonlinearity creates harmonics above Nyquist without enough oversampling.
+
+TEST_CASE("ExampleGain: no aliasing at full drive", "[render][aliasing]")
+{
+    const auto sampleRate = GENERATE(44100.0, 48000.0);
+    const auto frequency = GENERATE(5000.0, 10000.0, 15000.0);
+    const bool lookahead = GENERATE(false, true);
+
+    Processor processor;
+    setParameter(processor, "gain", 12.0f);
+    setParameter(processor, "lookahead", lookahead ? 1.0f : 0.0f);
+
+    // -12 dBFS in, +12 dB gain: a 0 dBFS sine out.
+    const auto result = measureEffectAliasing(processor, stereoLayout, sampleRate, frequency,
+                                              juce::Decibels::decibelsToGain(-12.0f));
+
+    CAPTURE(sampleRate, frequency, lookahead, result.describe());
+    CHECK(result.aliasingDb < aliasingThresholdDb);
 }
