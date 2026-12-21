@@ -1,6 +1,6 @@
-# Audio Plugins Template (JUCE 8)
+# Audio Plugins Template (JUCE 9)
 
-Wiederverwendbares Template für Audio-Plugins mit JUCE 8, CMake und C++20: virtuelle Instrumente
+Wiederverwendbares Template für Audio-Plugins mit JUCE 9, CMake und C++20: virtuelle Instrumente
 (MIDI rein, Audio raus) und Audio-Effekte (Audio rein, Audio raus). Es enthält Build-System,
 Docker-Umgebung, CI, Tests und zwei bewusst minimale Beispiel-Plugins, aber **keine Produktlogik**.
 
@@ -15,16 +15,16 @@ Formate: **VST3** und **Standalone** überall, **AU** auf macOS, **LV2** auf Lin
 ## Gepinnte Versionen
 
 Dieses Repo pinnt nur die Version von [AudioPluginsCore](https://github.com/wiz4rd-de/AudioPluginsCore) in
-[`cmake/Versions.cmake`](cmake/Versions.cmake) (aktuell **v1.0.0**). JUCE, Catch2, pluginval und
+[`cmake/Versions.cmake`](cmake/Versions.cmake) (aktuell **v2.0.0**). JUCE, Catch2, pluginval und
 clap-juce-extensions pinnt der Core in `cmake/CoreVersions.cmake`; mit einem neueren Core-Tag
 kommen sie mit.
 
 | Abhängigkeit | Version | Hinweis |
 |---|---|---|
-| JUCE | **8.0.15** | neuester 8.0.x-Tag, plus ein kleiner Patch (siehe [`cmake/patches/` im Core](https://github.com/wiz4rd-de/AudioPluginsCore/blob/main/cmake/patches/README.md)) |
+| JUCE | **9.0.7** | neuester 9.0.x-Tag, ungepatcht |
 | Catch2 | **v3.16.1** | Unit-Tests, über CTest eingebunden |
 | pluginval | **v1.0.4** | vorgebaute Binaries, beim Konfigurieren geladen und per SHA-256 geprüft |
-| clap-juce-extensions | **main @ `1a1f724`** (2026-12-04) | nur mit `TEMPLATE_ENABLE_CLAP=ON`; der letzte Tag 0.26.0 baut nicht mit JUCE 8.0.15 |
+| clap-juce-extensions | **main @ `cacbc07`** (2026-12-14) | nur mit `TEMPLATE_ENABLE_CLAP=ON`; der letzte Tag 0.26.0 baut nicht mit JUCE ≥ 8.0.13 |
 | CMake | ≥ 3.25 | Ubuntu 24.04 bringt 3.28 mit |
 | Linux-Basis | Ubuntu 24.04 LTS | Docker-Image und CI |
 
@@ -285,7 +285,7 @@ Einmalig pro abgeleitetem Repo:
 > **Entscheidung offen, bitte festlegen.** Die Datei `LICENSE` im Repo (MIT, aus der
 > Repo-Erstellung) ist **nicht** als Entscheidung zu verstehen und wurde bewusst nicht geändert.
 
-JUCE 8 ist doppelt lizenziert. Daraus folgen die Optionen für Plugins aus diesem Template:
+JUCE 9 ist doppelt lizenziert. Daraus folgen die Optionen für Plugins aus diesem Template:
 
 1. **AGPLv3:** kostenlos. Jedes verteilte Plugin muss dann unter AGPLv3 (oder kompatibel) stehen,
    inklusive Quellcode für alle Nutzer. Eigener Code kann zusätzlich unter einer kompatiblen
@@ -301,10 +301,10 @@ Tests), pluginval (GPLv3, nur Werkzeug, wird nicht ausgeliefert), clap-juce-exte
 
 ## Abweichungen von der Vorgabe und Entscheidungen
 
-- **JUCE 8.0.15 statt JUCE 9:** Es gibt inzwischen JUCE 9.0.x. Die Vorgabe verlangt JUCE 8,
-  daher ist der neueste 8.0.x-Tag gepinnt. Ein Wechsel auf 9 ist ein eigener Schritt.
-- **JUCE wird gepatcht:** ein 9-Zeilen-Fix im LV2-Wrapper (unverbundene optionale Sidechain-Ports
-  führten in pluginval zum Absturz). Begründung und Ablauf: [`cmake/patches/README.md` im Core](https://github.com/wiz4rd-de/AudioPluginsCore/blob/main/cmake/patches/README.md).
+- **JUCE 9 statt JUCE 8:** Die ursprüngliche Vorgabe verlangte JUCE 8 (8.0.15). Seit Core v2.0.0
+  ist JUCE 9.0.7 gepinnt. Der frühere JUCE-8-Patch im LV2-Wrapper (unverbundene optionale
+  Sidechain-Ports) ist entfallen, weil JUCE 9 den Fehler selbst behebt; der Patch-Mechanismus
+  bleibt (siehe [`cmake/patches/README.md` im Core](https://github.com/wiz4rd-de/AudioPluginsCore/blob/main/cmake/patches/README.md)).
 - **FetchContent per Git statt Tarball:** funktioniert auch hinter Proxys, die Archiv-Downloads
   blocken. Die Quellen landen versionsgenau in `.cache/deps/` und werden nicht erneut geladen.
 - **Plugin-Tests liegen bei den Plugins** (`plugins/<Name>/tests/`) So kopiert `new-plugin.sh` sie mit.
