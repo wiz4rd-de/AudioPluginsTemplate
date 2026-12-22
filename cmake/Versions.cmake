@@ -6,4 +6,4 @@
 # AudioPluginsCore release tag (https://github.com/wiz4rd-de/AudioPluginsCore/releases).
 # Use a tag, not a branch: the checkout is cached in .cache/deps/ by this name.
 set(TEMPLATE_CORE_REPOSITORY "https://github.com/wiz4rd-de/AudioPluginsCore.git")
-set(TEMPLATE_CORE_VERSION "v1.0.0")
+set(TEMPLATE_CORE_VERSION "v2.0.0")
