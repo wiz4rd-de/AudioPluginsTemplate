@@ -46,7 +46,9 @@ packages=(
     libxinerama-dev
     libxrandr-dev
     libxrender-dev
+    libxi-dev            # required since JUCE 9 (unless JUCE_USE_XINPUT=0)
     libwebkit2gtk-4.1-dev
+    libegl-dev           # juce_opengl uses EGL instead of GLX since JUCE 9
     libglu1-mesa-dev
     mesa-common-dev
 
